@@ -176,6 +176,47 @@ public class MainActivity extends AppCompatActivity {
     private View searchBox;
     private ImageView searchIcon;
     private EditText searchInput;
+    private EditText broadcastMessageInput;
+    private TextView broadcastAudienceStatus;
+    private TextView broadcastSkippedDetails;
+    private TextView broadcastResultStatus;
+    private TextView broadcastSendButton;
+    private boolean broadcastRunning;
+    private int broadcastGeneration;
+    private int broadcastAttemptedCount;
+    private int broadcastTotalCount;
+    private final List<BroadcastTarget> broadcastTargets = new ArrayList<>();
+    private final List<BroadcastTarget> broadcastTemporarilyResumed = new ArrayList<>();
+    private final Set<Long> broadcastPendingIds = new HashSet<>();
+    private final List<String> broadcastFailedNames = new ArrayList<>();
+
+    private static final class BroadcastTarget {
+        final long accountId;
+        final String accountName;
+        final WebView webView;
+
+        BroadcastTarget(long accountId, String accountName, WebView webView) {
+            this.accountId = accountId;
+            this.accountName = accountName;
+            this.webView = webView;
+        }
+    }
+
+    private static final class BroadcastSkippedAccount {
+        final String accountName;
+        final int reasonRes;
+
+        BroadcastSkippedAccount(String accountName, int reasonRes) {
+            this.accountName = accountName;
+            this.reasonRes = reasonRes;
+        }
+    }
+
+    private static final class BroadcastAudience {
+        final List<BroadcastTarget> openChats = new ArrayList<>();
+        final List<BroadcastSkippedAccount> skipped = new ArrayList<>();
+    }
+
     private TextView drawerTitle;
     private View drawerEmpty;
     private TextView accCount;
@@ -421,6 +462,8 @@ public class MainActivity extends AppCompatActivity {
      *  改为主线程分块（每块 20 个账号，块间让出一帧），账号多时不阻塞 UI，脏标记合并请求 */
     private static final int PROBE_CHUNK = 20;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final Runnable broadcastTimeoutRunnable = this::onBroadcastTimeout;
+    private final Runnable broadcastFinishRunnable = this::finishBroadcast;
     private final java.util.concurrent.atomic.AtomicBoolean probeRunning =
             new java.util.concurrent.atomic.AtomicBoolean(false);
     private final java.util.concurrent.atomic.AtomicBoolean probeDirty =
@@ -471,6 +514,18 @@ public class MainActivity extends AppCompatActivity {
         searchBox = findViewById(R.id.searchBox);
         searchIcon = findViewById(R.id.searchIcon);
         searchInput = findViewById(R.id.drawerSearch);
+        broadcastMessageInput = findViewById(R.id.broadcastMessage);
+        broadcastAudienceStatus = findViewById(R.id.broadcastAudienceStatus);
+        broadcastSkippedDetails = findViewById(R.id.broadcastSkippedDetails);
+        broadcastResultStatus = findViewById(R.id.broadcastResultStatus);
+        broadcastSendButton = findViewById(R.id.broadcastSend);
+        if (broadcastSendButton != null) {
+            broadcastSendButton.setOnClickListener(v -> confirmBroadcastSend());
+        }
+        if (broadcastSkippedDetails != null) {
+            broadcastSkippedDetails.setOnClickListener(v -> showBroadcastSkippedAccounts());
+        }
+        refreshBroadcastAudienceUi();
         drawerTitle = findViewById(R.id.drawerTitle);
         drawerEmpty = findViewById(R.id.drawerEmpty);
         accCount = findViewById(R.id.accCount);
@@ -680,6 +735,7 @@ public class MainActivity extends AppCompatActivity {
         drawerLayout.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
             @Override
             public void onDrawerOpened(@NonNull View drawerView) {
+                if (drawerView == drawerContent) refreshBroadcastAudienceUi();
                 if (drawerView == drawerContent && taskBoardEnabled && showingTaskTab && taskListDirty) {
                     renderTaskBoard(true);
                 }
@@ -1782,6 +1838,8 @@ public class MainActivity extends AppCompatActivity {
         wv.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                webLoaded.put((int) a.id, false);
+                refreshBroadcastAudienceUi();
                 if (webErrored.get((int) a.id, false)) {
                     // 新一次加载开始：清错误标记，失败会由 onReceivedError 重新置位
                     webErrored.put((int) a.id, false);
@@ -1804,6 +1862,7 @@ public class MainActivity extends AppCompatActivity {
             public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
                 super.doUpdateVisitedHistory(view, url, isReload);
                 onWebViewPoolUrlChanged(a.id, url);
+                refreshBroadcastAudienceUi();
                 if (a.id == store.getCurrentId()) {
                     updateBackToMuseButton();
                 }
@@ -1812,6 +1871,7 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 webLoaded.put((int) a.id, true);
+                refreshBroadcastAudienceUi();
                 Long st = loadStartAt.get((int) a.id);
                 if (st != null) {
                     Log.i("MusePerf", "load end id=" + a.id + " cost="
@@ -1875,6 +1935,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 webViews.remove(crashedId != null ? crashedId : -1L);
                 if (crashedId != null) webLoaded.remove(crashedId.intValue());
+                refreshBroadcastAudienceUi();
                 destroyWebView(view);
 
                 boolean wasCurrent = crashedId != null
@@ -2591,6 +2652,7 @@ public class MainActivity extends AppCompatActivity {
         }
         if (evicted > 0) {
             Log.i("MuseWebview", "trim evicted inactive count=" + evicted);
+            refreshBroadcastAudienceUi();
         }
     }
 
@@ -2618,6 +2680,8 @@ public class MainActivity extends AppCompatActivity {
     protected void onDestroy() {
         exitCustomFullscreenVideo();
         closeActivePlugin();
+        broadcastRunning = false;
+        broadcastGeneration++;
         if (pluginManagerDialog != null) {
             try {
                 pluginManagerDialog.dismiss();
@@ -4135,6 +4199,7 @@ public class MainActivity extends AppCompatActivity {
 
         if (animate) showSplashFor(a);
         drawerLayout.closeDrawer(drawerContent);
+        refreshBroadcastAudienceUi();
         return true;
     }
 
@@ -4279,6 +4344,7 @@ public class MainActivity extends AppCompatActivity {
         emptyState.setVisibility(store.all().isEmpty() ? View.VISIBLE : View.GONE);
         drawerEmpty.setVisibility(!q.isEmpty() && shown == 0 ? View.VISIBLE : View.GONE);
         updateBackToMuseButton();
+        refreshBroadcastAudienceUi();
     }
 
     private void refreshTaskBoardVisibility() {
@@ -8302,8 +8368,240 @@ public class MainActivity extends AppCompatActivity {
         if (toastMsg != null && !toastMsg.isEmpty()) toast(toastMsg);
     }
 
+    private BroadcastAudience getBroadcastAudience() {
+        BroadcastAudience audience = new BroadcastAudience();
+        if (store == null) return audience;
+        Map<Long, WebView> residentViews = webViews != null
+                ? webViews.snapshot() : Collections.emptyMap();
+        for (Account account : store.all()) {
+            String name = account.name == null || account.name.trim().isEmpty()
+                    ? getString(R.string.task_account_fallback, account.id) : account.name;
+            WebView view = residentViews.get(account.id);
+            if (view == null) {
+                audience.skipped.add(new BroadcastSkippedAccount(name, R.string.broadcast_skip_not_open));
+            } else if (!Boolean.TRUE.equals(webLoaded.get((int) account.id))) {
+                audience.skipped.add(new BroadcastSkippedAccount(name, R.string.broadcast_skip_loading));
+            } else if (!MuseUrlHelper.isMusePage(view.getUrl())) {
+                audience.skipped.add(new BroadcastSkippedAccount(name, R.string.broadcast_skip_external));
+            } else {
+                audience.openChats.add(new BroadcastTarget(account.id, name, view));
+            }
+        }
+        return audience;
+    }
+
+    private void refreshBroadcastAudienceUi() {
+        if (broadcastAudienceStatus == null || broadcastSkippedDetails == null || store == null) return;
+        BroadcastAudience audience = getBroadcastAudience();
+        broadcastAudienceStatus.setText(getString(R.string.broadcast_audience_count_fmt,
+                audience.openChats.size(), audience.skipped.size()));
+        if (audience.skipped.isEmpty()) {
+            broadcastSkippedDetails.setVisibility(View.GONE);
+        } else {
+            broadcastSkippedDetails.setText(getString(R.string.broadcast_skipped_fmt,
+                    formatBroadcastSkippedNames(audience.skipped)));
+            broadcastSkippedDetails.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private String formatBroadcastNames(List<BroadcastTarget> targets) {
+        List<String> names = new ArrayList<>();
+        for (BroadcastTarget target : targets) names.add(target.accountName);
+        return TextUtils.join(", ", names);
+    }
+
+    private String formatBroadcastSkippedNames(List<BroadcastSkippedAccount> skipped) {
+        List<String> names = new ArrayList<>();
+        for (BroadcastSkippedAccount account : skipped) names.add(account.accountName);
+        return TextUtils.join(", ", names);
+    }
+
+    private String formatBroadcastSkippedDetails(List<BroadcastSkippedAccount> skipped) {
+        List<String> lines = new ArrayList<>();
+        for (BroadcastSkippedAccount account : skipped) {
+            lines.add(account.accountName + " — " + getString(account.reasonRes));
+        }
+        return TextUtils.join("\n", lines);
+    }
+
+    private void showBroadcastSkippedAccounts() {
+        BroadcastAudience audience = getBroadcastAudience();
+        String details = audience.skipped.isEmpty()
+                ? getString(R.string.broadcast_no_skipped)
+                : formatBroadcastSkippedDetails(audience.skipped);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.broadcast_skipped_title)
+                .setMessage(details)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+
+    private void confirmBroadcastSend() {
+        if (broadcastRunning || broadcastMessageInput == null) return;
+        String message = broadcastMessageInput.getText().toString();
+        if (message.trim().isEmpty()) {
+            toast(getString(R.string.broadcast_empty_message));
+            return;
+        }
+
+        // Recompute immediately before confirmation, then freeze this exact audience.
+        BroadcastAudience audience = getBroadcastAudience();
+        refreshBroadcastAudienceUi();
+        if (audience.openChats.isEmpty()) {
+            String skipped = audience.skipped.isEmpty()
+                    ? getString(R.string.broadcast_no_skipped)
+                    : formatBroadcastSkippedDetails(audience.skipped);
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.broadcast_no_open_title)
+                    .setMessage(getString(R.string.broadcast_no_open_message) + "\n\n" + skipped)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+            return;
+        }
+
+        List<BroadcastTarget> frozenTargets = new ArrayList<>(audience.openChats);
+        String skipped = audience.skipped.isEmpty()
+                ? getString(R.string.broadcast_no_skipped)
+                : getString(R.string.broadcast_confirm_skipped_fmt,
+                        formatBroadcastSkippedNames(audience.skipped));
+        String confirmation = getString(R.string.broadcast_confirm_open_fmt,
+                formatBroadcastNames(frozenTargets))
+                + "\n\n" + skipped
+                + "\n\n" + getString(R.string.broadcast_confirm_message_fmt, message)
+                + "\n\n" + getString(R.string.broadcast_quota_notice);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.broadcast_confirm_title)
+                .setMessage(confirmation)
+                .setNegativeButton(R.string.btn_cancel, null)
+                .setPositiveButton(R.string.broadcast_confirm_send,
+                        (dialog, which) -> sendBroadcastToTargets(message, frozenTargets))
+                .show();
+    }
+
+    private boolean isBroadcastTargetEligible(BroadcastTarget target) {
+        if (target == null || target.webView == null || webViews == null) return false;
+        if (webViews.snapshot().get(target.accountId) != target.webView) return false;
+        return Boolean.TRUE.equals(webLoaded.get((int) target.accountId))
+                && MuseUrlHelper.isMusePage(target.webView.getUrl());
+    }
+
+    private void sendBroadcastToTargets(String message, List<BroadcastTarget> frozenTargets) {
+        if (broadcastRunning || isFinishing() || isDestroyed()) return;
+        broadcastTargets.clear();
+        broadcastTemporarilyResumed.clear();
+        broadcastPendingIds.clear();
+        broadcastFailedNames.clear();
+        broadcastAttemptedCount = 0;
+        for (BroadcastTarget target : frozenTargets) {
+            if (isBroadcastTargetEligible(target)) {
+                broadcastTargets.add(target);
+                broadcastPendingIds.add(target.accountId);
+            } else {
+                broadcastFailedNames.add(target.accountName);
+            }
+        }
+        if (broadcastTargets.isEmpty()) {
+            refreshBroadcastAudienceUi();
+            if (broadcastResultStatus != null) {
+                broadcastResultStatus.setText(getString(R.string.broadcast_no_open_message));
+                broadcastResultStatus.setVisibility(View.VISIBLE);
+            }
+            return;
+        }
+
+        broadcastRunning = true;
+        broadcastGeneration++;
+        final int generation = broadcastGeneration;
+        broadcastTotalCount = broadcastTargets.size();
+        if (broadcastMessageInput != null) broadcastMessageInput.setEnabled(false);
+        if (broadcastSendButton != null) broadcastSendButton.setEnabled(false);
+        if (broadcastResultStatus != null) {
+            broadcastResultStatus.setText(getString(R.string.broadcast_progress_fmt, 0, broadcastTotalCount));
+            broadcastResultStatus.setVisibility(View.VISIBLE);
+        }
+
+        for (BroadcastTarget target : new ArrayList<>(broadcastTargets)) {
+            // Hidden resident WebViews are normally paused; briefly resume them so the
+            // composer event and delayed send click can run without changing selection.
+            target.webView.onResume();
+            broadcastTemporarilyResumed.add(target);
+            injectPromptIntoWebView(target.webView, message, true,
+                    raw -> onBroadcastInjectionComplete(generation, target, raw));
+        }
+        mainHandler.postDelayed(broadcastTimeoutRunnable, 7000L);
+    }
+
+    private void onBroadcastInjectionComplete(int generation, BroadcastTarget target, String raw) {
+        if (!broadcastRunning || generation != broadcastGeneration
+                || !broadcastPendingIds.remove(target.accountId)) return;
+        broadcastAttemptedCount++;
+        if (!"\"1\"".equals(raw) && !"1".equals(raw)) {
+            broadcastFailedNames.add(target.accountName);
+        }
+        if (broadcastResultStatus != null) {
+            broadcastResultStatus.setText(getString(R.string.broadcast_progress_fmt,
+                    broadcastAttemptedCount, broadcastTotalCount));
+        }
+        if (broadcastPendingIds.isEmpty()) {
+            mainHandler.removeCallbacks(broadcastTimeoutRunnable);
+            // The page's send click is scheduled 300 ms after composer fill.
+            mainHandler.postDelayed(broadcastFinishRunnable, 600L);
+        }
+    }
+
+    private void onBroadcastTimeout() {
+        if (!broadcastRunning) return;
+        for (BroadcastTarget target : broadcastTargets) {
+            if (broadcastPendingIds.remove(target.accountId)) {
+                broadcastAttemptedCount++;
+                broadcastFailedNames.add(target.accountName);
+            }
+        }
+        finishBroadcast();
+    }
+
+    private void finishBroadcast() {
+        if (!broadcastRunning) return;
+        mainHandler.removeCallbacks(broadcastTimeoutRunnable);
+        mainHandler.removeCallbacks(broadcastFinishRunnable);
+        broadcastRunning = false;
+        if (broadcastMessageInput != null) broadcastMessageInput.setEnabled(true);
+        if (broadcastSendButton != null) broadcastSendButton.setEnabled(true);
+        if (broadcastResultStatus != null) {
+            String result = getString(R.string.broadcast_result_fmt,
+                    broadcastAttemptedCount, broadcastFailedNames.size());
+            if (!broadcastFailedNames.isEmpty()) {
+                result += "\n" + getString(R.string.broadcast_result_failed_names_fmt,
+                        TextUtils.join(", ", broadcastFailedNames));
+            }
+            broadcastResultStatus.setText(result);
+            broadcastResultStatus.setVisibility(View.VISIBLE);
+        }
+        Map<Long, WebView> residentViews = webViews != null
+                ? webViews.snapshot() : Collections.emptyMap();
+        for (BroadcastTarget target : broadcastTemporarilyResumed) {
+            if (target.webView != currentWebView
+                    && residentViews.get(target.accountId) == target.webView
+                    && !shouldKeepInactiveWebViewAlive(target.accountId)) {
+                target.webView.onPause();
+            }
+        }
+        broadcastTemporarilyResumed.clear();
+        broadcastPendingIds.clear();
+        broadcastTargets.clear();
+        refreshBroadcastAudienceUi();
+    }
+
     private void injectPromptIntoWebView(WebView wv, String prompt, boolean autoSend) {
-        if (wv == null || prompt == null || prompt.trim().isEmpty()) return;
+        injectPromptIntoWebView(wv, prompt, autoSend, null);
+    }
+
+    private void injectPromptIntoWebView(WebView wv, String prompt, boolean autoSend,
+                                         ValueCallback<String> callback) {
+        if (wv == null || prompt == null || prompt.trim().isEmpty()) {
+            if (callback != null) callback.onReceiveValue("\"0\"");
+            return;
+        }
         String jsText = JSONObject.quote(prompt);
         String jsSend = autoSend ? "true" : "false";
         String script = "(function(){"
@@ -8334,7 +8632,7 @@ public class MainActivity extends AppCompatActivity {
                 + "target.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',bubbles:true}));"
                 + "},300);}"
                 + "return '1';})();";
-        wv.evaluateJavascript(script, null);
+        wv.evaluateJavascript(script, callback);
     }
 
     private void captureJsonSourceFromPageOrClipboard(TextCallback callback) {

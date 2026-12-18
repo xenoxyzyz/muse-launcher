@@ -43,6 +43,38 @@ public class AccountConfigActivity extends AppCompatActivity {
     static final int CLASH_PORT_START = 7890;
     static final int CLASH_PORT_END = 7899;
 
+    private static final TimezonePreset[] STANDARD_TIMEZONE_PRESETS = {
+            new TimezonePreset(R.string.timezone_preset_follow_system, ""),
+            new TimezonePreset(R.string.timezone_preset_new_york, "America/New_York"),
+            new TimezonePreset(R.string.timezone_preset_los_angeles, "America/Los_Angeles"),
+            new TimezonePreset(R.string.timezone_preset_london, "Europe/London"),
+            new TimezonePreset(R.string.timezone_preset_tokyo, "Asia/Tokyo"),
+            new TimezonePreset(R.string.timezone_preset_singapore, "Asia/Singapore"),
+            new TimezonePreset(R.string.timezone_preset_shanghai, "Asia/Shanghai"),
+            new TimezonePreset(R.string.timezone_preset_utc, "UTC")
+    };
+
+    private static final TimezonePreset[] CANADA_TIMEZONE_PRESETS = {
+            new TimezonePreset(R.string.timezone_preset_vancouver, "America/Vancouver"),
+            new TimezonePreset(R.string.timezone_preset_edmonton, "America/Edmonton"),
+            new TimezonePreset(R.string.timezone_preset_regina, "America/Regina"),
+            new TimezonePreset(R.string.timezone_preset_winnipeg, "America/Winnipeg"),
+            new TimezonePreset(R.string.timezone_preset_toronto, "America/Toronto"),
+            new TimezonePreset(R.string.timezone_preset_halifax, "America/Halifax"),
+            new TimezonePreset(R.string.timezone_preset_st_johns, "America/St_Johns"),
+            new TimezonePreset(R.string.timezone_preset_whitehorse, "America/Whitehorse")
+    };
+
+    private static final class TimezonePreset {
+        final int labelRes;
+        final String timezone;
+
+        TimezonePreset(int labelRes, String timezone) {
+            this.labelRes = labelRes;
+            this.timezone = timezone;
+        }
+    }
+
     private AccountsStore store;
     private Account account;
     private MergedPoolStore poolStore;
@@ -128,6 +160,8 @@ public class AccountConfigActivity extends AppCompatActivity {
         timezoneInput.setAdapter(new ArrayAdapter<>(this,
                 android.R.layout.simple_dropdown_item_1line, TimezoneHelper.availableTimezones()));
         timezoneInput.setThreshold(1);
+        addTimezonePresetChips(R.id.cfgTimezoneStandardPresets, STANDARD_TIMEZONE_PRESETS);
+        addTimezonePresetChips(R.id.cfgTimezoneCanadaPresets, CANADA_TIMEZONE_PRESETS);
         tagsInput = findViewById(R.id.cfgTags);
         detectBtn = findViewById(R.id.cfgProxyDetect);
         testBtn = findViewById(R.id.cfgProxyTest);
@@ -409,6 +443,32 @@ public class AccountConfigActivity extends AppCompatActivity {
 
     private int dp(int v) {
         return Math.round(getResources().getDisplayMetrics().density * v);
+    }
+
+    private void addTimezonePresetChips(int containerId, TimezonePreset[] presets) {
+        TimezonePresetFlowLayout container = findViewById(containerId);
+        for (TimezonePreset preset : presets) {
+            TextView chip = new TextView(this);
+            chip.setText(preset.labelRes);
+            chip.setTextColor(getColor(R.color.btn_gray_text));
+            chip.setTextSize(11.5f);
+            chip.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+                    android.graphics.Typeface.NORMAL));
+            chip.setGravity(android.view.Gravity.CENTER);
+            chip.setIncludeFontPadding(false);
+            chip.setMinHeight(dp(32));
+            chip.setPadding(dp(10), dp(7), dp(10), dp(7));
+            chip.setBackgroundResource(R.drawable.bg_timezone_preset);
+            chip.setClickable(true);
+            chip.setFocusable(true);
+            chip.setOnClickListener(v -> {
+                timezoneInput.setText(preset.timezone, false);
+                timezoneInput.setSelection(timezoneInput.length());
+            });
+            container.addView(chip, new android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
     }
 
     private void save() {

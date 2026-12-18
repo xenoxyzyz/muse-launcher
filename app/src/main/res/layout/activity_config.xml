@@ -275,6 +275,36 @@
                     android:text="@string/config_timezone_hint"
                     android:textColor="@color/text_muted"
                     android:textSize="11.5sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/config_timezone_presets_standard"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <com.seekstars.muselauncher.TimezonePresetFlowLayout
+                    android:id="@+id/cfgTimezoneStandardPresets"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/config_timezone_presets_canada"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <com.seekstars.muselauncher.TimezonePresetFlowLayout
+                    android:id="@+id/cfgTimezoneCanadaPresets"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp" />
             </LinearLayout>
 
             <!-- 代理 -->
