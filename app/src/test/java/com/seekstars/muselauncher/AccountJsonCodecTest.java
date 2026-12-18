@@ -18,6 +18,8 @@ public class AccountJsonCodecTest {
         Account a = new Account(2, "干杂活");
         a.avatar = "干";
         a.proxy = "http://u:p@1.2.3.4:3129";
+        a.customUrl = "https://example.org/work";
+        a.customTimezone = "Asia/Kolkata";
         a.tags.add("电商");
         a.tags.add("主力");
         l.add(a);
@@ -37,6 +39,8 @@ public class AccountJsonCodecTest {
         assertEquals("干杂活", a.name);
         assertEquals("干", a.avatar);
         assertEquals("http://u:p@1.2.3.4:3129", a.proxy);
+        assertEquals("https://example.org/work", a.customUrl);
+        assertEquals("Asia/Kolkata", a.customTimezone);
         assertEquals(2, a.tags.size());
         assertEquals("电商", a.tags.get(0));
         assertEquals("主力", a.tags.get(1));
@@ -75,6 +79,8 @@ public class AccountJsonCodecTest {
         assertEquals(1, out.size());
         assertEquals("m", out.get(0).avatar);
         assertEquals("", out.get(0).proxy);
+        assertEquals("", out.get(0).customUrl);
+        assertEquals("", out.get(0).customTimezone);
         assertTrue(out.get(0).tags.isEmpty());
         // 新字段缺省：无图片头像、无快捷方式令牌
         assertFalse(out.get(0).hasImage);

@@ -12,6 +12,17 @@ import java.util.Collections;
 public class MuseUrlHelperTest {
 
     @Test
+    public void customLaunchUrl_validatesAndFallsBackToMuse() {
+        assertEquals("", MuseUrlHelper.normalizeCustomUrl("  "));
+        assertEquals("https://example.org/home", MuseUrlHelper.normalizeCustomUrl(" https://example.org/home "));
+        assertEquals("https://muse.ai/", MuseUrlHelper.launchUrl(""));
+        assertEquals("https://muse.ai/", MuseUrlHelper.launchUrl("javascript:alert(1)"));
+        assertEquals("https://example.org/home", MuseUrlHelper.launchUrl("https://example.org/home"));
+        assertEquals(null, MuseUrlHelper.normalizeCustomUrl("javascript:alert(1)"));
+        assertEquals(null, MuseUrlHelper.normalizeCustomUrl("https://user:pass@example.org/"));
+    }
+
+    @Test
     public void isMusePage_matchesMainAndSubdomainsOnly() {
         assertTrue(MuseUrlHelper.isMusePage("https://muse.ai/"));
         assertTrue(MuseUrlHelper.isMusePage("https://muse.ai/spaces"));

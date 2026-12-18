@@ -214,6 +214,69 @@
                     android:textSize="14sp" />
             </LinearLayout>
 
+            <!-- Per-account website settings -->
+            <LinearLayout
+                android:id="@+id/cfgWebPreferences"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/config_web_settings_title"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <EditText
+                    android:id="@+id/cfgCustomUrl"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_input"
+                    android:hint="@string/config_custom_url_ph"
+                    android:inputType="textUri"
+                    android:maxLines="1"
+                    android:padding="11dp"
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="@color/text_dim"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/config_custom_url_hint"
+                    android:textColor="@color/text_muted"
+                    android:textSize="11.5sp" />
+
+                <AutoCompleteTextView
+                    android:id="@+id/cfgTimezone"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_input"
+                    android:hint="@string/config_timezone_ph"
+                    android:inputType="text"
+                    android:maxLines="1"
+                    android:padding="11dp"
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="@color/text_dim"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/config_timezone_hint"
+                    android:textColor="@color/text_muted"
+                    android:textSize="11.5sp" />
+            </LinearLayout>
+
             <!-- 代理 -->
             <LinearLayout
                 android:layout_width="match_parent"

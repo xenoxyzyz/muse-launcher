@@ -11,6 +11,7 @@
 <p align="center">
   <a href="../../releases"><img src="https://img.shields.io/badge/Release-v1.6.0-blue" alt="Release v1.6.0"></a>
   <img src="https://img.shields.io/badge/Android-10%2B-green" alt="Android 10+">
+  <img src="https://img.shields.io/badge/Linux-Desktop-blue" alt="Linux desktop">
   <img src="https://img.shields.io/badge/System%20WebView-115%2B-orange" alt="System WebView 115+">
   <img src="https://img.shields.io/badge/Language-%E4%B8%AD%E6%96%87%20%7C%20English-purple" alt="Bilingual">
 </p>
@@ -20,7 +21,7 @@
 <a id="简体中文"></a>
 ## 简体中文
 
-**把 muse.ai 网页版变成一个真正的 Android 应用**：每个账号一个完全隔离的运行环境、每个账号可配独立代理、支持全屏沉浸浏览与中英双语切换。原生壳 + WebView，轻量无广告、无任何数据上报。
+**为 muse.ai 提供 Android 应用与 Linux 桌面启动器**：Android 版使用独立 WebView Profile；Linux 版使用独立 Chromium 用户目录。两个版本都支持多账号隔离，以及每账号自定义首页 URL 和时区。
 
 ### ✨ 为什么需要它
 
@@ -61,6 +62,7 @@ Muse Launcher 用 AndroidX WebView 的 **Multi-Profile** 能力，给每个账�
 | 📎 附件上传与空间支持 | 附件上传支持多选与 `ClipData` 解析、拍照临时文件自动清理，完整支持空间 iframe |
 | 🕵️ UA 伪装 | 去除 WebView 标识，避免 muse.ai 误判为移动端而跳转应用商店 |
 | 🧰 adb 自动化接口 | 提供一组 `am start` 参数，方便脚本批量管理账号 / 配置代理 |
+| 🐧 Linux 桌面启动器 | 独立 Chromium Profile、账号首页 URL / 时区 / 代理配置，可与 Android 版通过 JSON 备份互通账号元数据 |
 
 ### 🖼️ 界面预览
 
@@ -76,11 +78,23 @@ Muse Launcher 用 AndroidX WebView 的 **Multi-Profile** 能力，给每个账�
    - Android 10（API 29）及以上；
    - 系统 WebView ≥ 115（多账号隔离依赖；版本过旧时启动会提示先更新 WebView）。
 
+### 🐧 Linux 桌面版
+
+Linux 版是独立桌面启动器，使用 Chromium 系浏览器为每个账号保存独立登录态。可分别设置自定义首页 URL、IANA 时区、代理、名称与标签；自定义 URL 留空时打开默认 Muse 首页。安装需要 Python 3.9+、Tkinter 和 Chromium 系浏览器：
+
+```bash
+./linux/install.sh
+# 或直接从源码启动：
+python3 linux/muse_launcher.py
+```
+
+更多安装说明见 [Linux 版指南](linux/README.md)。Linux 与 Android 可导入/导出账号元数据 JSON；浏览器登录态不会随备份迁移。Linux 版不包含 Android 专属功能，例如手机桌面快捷方式和合并工作组。
+
 ### 🚀 快速上手
 
 1. **添加账号**：点侧栏底部或抽屉里的 ➕，会新建一个独立无痕环境并自动打开 muse.ai；
 2. **登录**：在页面里正常登录即可，登录态会持久保留在该账号的隔离环境中；
-3. **配置账号**：抽屉里点某账号的 ⚙️ 进入配置页，可设置头像（文字或上传图片 / SVG）、名称、代理、标签；
+3. **配置账号**：抽屉里点某账号的 ⚙️ 进入配置页，可设置头像（文字或上传图片 / SVG）、名称、首页 URL、时区、代理、标签；
 4. **切换账号**：点侧栏头像或抽屉行即切，切换时会先应用该账号的代理；
 5. **切换语言**：抽屉底部打开「全局设置」→「界面语言」，可选 `跟随系统` / `简体中文` / `English`；
 6. **桌面快捷方式**：配置页底部「创建快捷方式」，系统弹窗确认后桌面出现该账号的图标，点击直达并全屏；
@@ -133,7 +147,7 @@ adb shell am start -n com.seekstars.muselauncher/.MainActivity \
 <a id="english"></a>
 ## English
 
-**Turn the muse.ai web app into a true multi-account Android app**: every account runs in a completely isolated WebView profile with its own proxy, custom avatar, fullscreen mode, and built-in Chinese/English UI switching. Lightweight native shell + AndroidX WebView, zero ads, zero telemetry.
+**Bring muse.ai multi-account support to Android and Linux**: the Android app uses a separate WebView profile per account, while the Linux desktop companion launches each account in its own Chromium profile. Both support per-account custom home URLs and time zones.
 
 ### ✨ Highlights
 
@@ -152,6 +166,7 @@ adb shell am start -n com.seekstars.muselauncher/.MainActivity \
 | ⚙️ Unified Global Settings | Centralized settings for theme, language, 4-level Auto-Approve Assistant (L0–L3), optional cross-account Task Board, download folder, and in-app GitHub Releases updater |
 | ⬇️ Media Downloads & Floating Return | Streamed downloads (`blob:` / `data:` / `http(s):`) to Gallery or custom folder, long-press image save, and floating "Back to Muse" button on external links |
 | ⚡ Low Resource Footprint | Memory-aware WebView LRU cap, 3-minute idle eviction, JS timer pause when idle (protecting voice calls & downloads), and R8-shrunk APK (~1.9 MB) |
+| 🐧 Linux Desktop Companion | Separate Chromium profile per account, with per-account home URL, time zone, proxy, name, and tags; account metadata can be shared through JSON backups |
 
 ### 📦 Installation
 
@@ -161,10 +176,22 @@ adb shell am start -n com.seekstars.muselauncher/.MainActivity \
    - Android 10 (API 29) or higher
    - Android System WebView 115 or higher (required for `Multi-Profile` isolation)
 
+### 🐧 Linux Desktop
+
+The Linux edition is a separate desktop launcher. It uses a Chromium-family browser and keeps each account’s login session in its own local profile. Configure a custom home URL, IANA time zone, proxy, name, and tags per account; a blank home URL opens the default Muse page. Requirements: Python 3.9+, Tkinter, and Chromium or another Chromium-based browser.
+
+```bash
+./linux/install.sh
+# Or launch directly from the checkout:
+python3 linux/muse_launcher.py
+```
+
+See the [Linux edition guide](linux/README.md) for storage paths and details. Android and Linux can exchange account metadata using JSON backups; browser login sessions are not transferred. Android-only features such as phone home-screen shortcuts and merged workgroups remain in the Android app.
+
 ### 🚀 Quick Start
 
 1. Tap **+** in the sidebar or drawer to create a new isolated account environment and open `muse.ai`.
-2. Tap ⚙️ on any account row to configure its avatar, name, proxy (`127.0.0.1:7890`, `http://user:pass@host:port`, `socks5://...`), tags, or pin a home screen shortcut.
+2. Tap ⚙️ on any account row to configure its avatar, name, custom home URL, time zone, proxy (`127.0.0.1:7890`, `http://user:pass@host:port`, `socks5://...`), tags, or pin a home screen shortcut.
 3. Open **Global Settings** at the bottom of the drawer to switch **Language** (`System` / `简体中文` / `English`), toggle theme, configure Auto-Approve (L0–L3), enable Task Board, pick a download folder, or check for updates.
 
 ### 🛠️ Build from Source

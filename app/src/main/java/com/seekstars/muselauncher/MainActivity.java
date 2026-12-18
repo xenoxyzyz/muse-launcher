@@ -1713,7 +1713,9 @@ public class MainActivity extends AppCompatActivity {
         if (step < 0 && currentWebView.canGoBackOrForward(step)) {
             currentWebView.goBackOrForward(step);
         } else {
-            currentWebView.loadUrl(START_URL);
+            Account account = store.findById(store.getCurrentId());
+            currentWebView.loadUrl(account != null
+                    ? MuseUrlHelper.launchUrl(account.customUrl) : START_URL);
         }
         btnBackToMuse.setVisibility(View.GONE);
     }
@@ -1783,6 +1785,11 @@ public class MainActivity extends AppCompatActivity {
                 if (webErrored.get((int) a.id, false)) {
                     // 新一次加载开始：清错误标记，失败会由 onReceivedError 重新置位
                     webErrored.put((int) a.id, false);
+                }
+                if (!TimezoneHelper.isSupported() && a.customTimezone != null
+                        && !a.customTimezone.trim().isEmpty()) {
+                    view.evaluateJavascript(
+                            TimezoneHelper.buildDocumentStartScript(a.customTimezone), null);
                 }
                 if (mergedPools != null && url != null && MuseUrlHelper.isMusePage(url)
                         && mergedPools.findPoolForAccount(a.id) != null) {
@@ -1985,6 +1992,17 @@ public class MainActivity extends AppCompatActivity {
             return null;
         }
 
+        if (a.customTimezone != null && !a.customTimezone.trim().isEmpty()
+                && TimezoneHelper.isSupported()) {
+            try {
+                WebViewCompat.addDocumentStartJavaScript(wv,
+                        TimezoneHelper.buildDocumentStartScript(a.customTimezone),
+                        TimezoneHelper.allowedOriginRules(a.customUrl));
+            } catch (Exception e) {
+                Log.w("MuseTimezone", "Could not install account time-zone override id=" + a.id, e);
+            }
+        }
+
         // 允许第三方 Cookie（muse.ai 空间 iframe 托管在 *.metaaiusercontent.com，默认禁用三方 Cookie 会导致空间打不开）
         try {
             Profile p = profileStore.getProfile(profileName(a.id));
@@ -2000,7 +2018,7 @@ public class MainActivity extends AppCompatActivity {
         ProxyHelper.applyForAccount(a.id, a.proxy);
         loadStartAt.put((int) a.id, SystemClock.uptimeMillis());
         Log.i("MusePerf", "load start id=" + a.id);
-        wv.loadUrl(START_URL);
+        wv.loadUrl(MuseUrlHelper.launchUrl(a.customUrl));
         webContainer.addView(wv);
         webViews.put(a.id, wv);
         return wv;
@@ -2363,16 +2381,30 @@ public class MainActivity extends AppCompatActivity {
         if (requestCode == REQ_CONFIG && resultCode == RESULT_OK && store != null) {
             store.reload();
             if (mergedPools != null) mergedPools.reload();
+            long changedId = data != null ? data.getLongExtra("account_id", -1) : -1;
+            boolean webSettingsChanged = data != null
+                    && data.getBooleanExtra("web_settings_changed", false);
+            if (webSettingsChanged && changedId >= 0) {
+                WebView old = webViews.remove(changedId);
+                if (old != null) {
+                    if (old == currentWebView) currentWebView = null;
+                    webLoaded.remove((int) changedId);
+                    webErrored.put((int) changedId, false);
+                    destroyWebView(old);
+                }
+            }
             Account cur = store.findById(store.getCurrentId());
             if (cur != null) ProxyHelper.applyForAccount(cur.id, cur.proxy);
             // 头像图片可能已更新，失效对应账号/工作组的内存缓存再重渲染
-            long changedId = data != null ? data.getLongExtra("account_id", -1) : -1;
             if (changedId >= 0) AvatarStore.evict(changedId);
             String changedPoolId = data != null ? data.getStringExtra("pool_id") : null;
             if (changedPoolId != null && !changedPoolId.isEmpty()) AvatarStore.evictPool(changedPoolId);
             renderAccounts();
             refreshMergedPoolBar();
             syncCurrentWebViewPoolHistory();
+            if (webSettingsChanged && changedId >= 0 && changedId == store.getCurrentId()) {
+                switchTo(changedId, true);
+            }
             return;
         }
         if (requestCode == REQ_SHARED_ADD_FILES && resultCode == RESULT_OK && data != null) {

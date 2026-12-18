@@ -130,6 +130,13 @@
     <string name="toast_shortcut_unsupported">当前桌面不支持固定快捷方式</string>
     <string name="toast_shortcut_invalid">该账号已删除或快捷方式已失效</string>
     <string name="config_name">名称</string>
+    <string name="config_web_settings_title">网页偏好设置</string>
+    <string name="config_custom_url_ph">https://example.com/</string>
+    <string name="config_custom_url_hint">留空则打开默认的 muse.ai 首页。</string>
+    <string name="config_custom_url_invalid">请输入完整的 HTTP 或 HTTPS 地址，且不能包含嵌入式登录凭据。</string>
+    <string name="config_timezone_ph">例如 Asia/Shanghai</string>
+    <string name="config_timezone_hint">使用 IANA 时区 ID；留空则跟随设备时区。</string>
+    <string name="config_timezone_invalid">请输入有效的 IANA 时区 ID，例如 Asia/Shanghai 或 Europe/London。</string>
     <string name="config_proxy">代理</string>
     <string name="config_proxy_ph">如 127.0.0.1:7890 或 socks5://127.0.0.1:1080</string>
     <string name="config_proxy_hint">留空则跟随系统网络，支持 http / https / socks5。</string>

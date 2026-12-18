@@ -9,7 +9,33 @@ import java.util.Locale;
  */
 public final class MuseUrlHelper {
 
+    public static final String DEFAULT_LAUNCH_URL = "https://muse.ai/";
+
     private MuseUrlHelper() {
+    }
+
+    /** Validate a custom account home. Empty is valid and means the default Muse URL. */
+    public static String normalizeCustomUrl(String url) {
+        String trimmed = url == null ? "" : url.trim();
+        if (trimmed.isEmpty()) return "";
+        try {
+            URI uri = URI.create(trimmed);
+            String scheme = uri.getScheme();
+            if (scheme == null || uri.getHost() == null || uri.getHost().isEmpty()
+                    || uri.getUserInfo() != null
+                    || !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))) {
+                return null;
+            }
+            return trimmed;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Resolve the account's launch URL; invalid legacy values safely fall back to Muse. */
+    public static String launchUrl(String customUrl) {
+        String normalized = normalizeCustomUrl(customUrl);
+        return normalized == null || normalized.isEmpty() ? DEFAULT_LAUNCH_URL : normalized;
     }
 
     /** 是否属于 muse.ai 主站或子域页面（http / https） */

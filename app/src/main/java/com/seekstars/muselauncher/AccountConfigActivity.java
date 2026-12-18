@@ -13,6 +13,8 @@ import android.text.InputType;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.View;
+import android.widget.ArrayAdapter;
+import android.widget.AutoCompleteTextView;
 import android.webkit.HttpAuthHandler;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -55,6 +57,8 @@ public class AccountConfigActivity extends AppCompatActivity {
     private EditText avatarInput;
     private EditText nameInput;
     private EditText proxyInput;
+    private EditText customUrlInput;
+    private AutoCompleteTextView timezoneInput;
     private EditText tagsInput;
     private TextView detectBtn;
     private TextView testBtn;
@@ -80,6 +84,7 @@ public class AccountConfigActivity extends AppCompatActivity {
     private boolean ipLookupStage = false;
     /** proxy_save 调试模式：测活通过后自动入库（免触摸配置代理） */
     private boolean pendingSave = false;
+    private boolean webSettingsChangedSinceOpen = false;
     /** 测活时代理 URL 内嵌的账密（供 407 挑战应答） */
     private String[] testCreds;
 
@@ -118,6 +123,11 @@ public class AccountConfigActivity extends AppCompatActivity {
         avatarInput = findViewById(R.id.cfgAvatar);
         nameInput = findViewById(R.id.cfgName);
         proxyInput = findViewById(R.id.cfgProxy);
+        customUrlInput = findViewById(R.id.cfgCustomUrl);
+        timezoneInput = findViewById(R.id.cfgTimezone);
+        timezoneInput.setAdapter(new ArrayAdapter<>(this,
+                android.R.layout.simple_dropdown_item_1line, TimezoneHelper.availableTimezones()));
+        timezoneInput.setThreshold(1);
         tagsInput = findViewById(R.id.cfgTags);
         detectBtn = findViewById(R.id.cfgProxyDetect);
         testBtn = findViewById(R.id.cfgProxyTest);
@@ -144,6 +154,7 @@ public class AccountConfigActivity extends AppCompatActivity {
         findViewById(R.id.cfgShortcut).setOnClickListener(v -> createShortcut());
 
         if (isPoolMode) {
+            findViewById(R.id.cfgWebPreferences).setVisibility(View.GONE);
             Account activeMember = store.findById(pool.activeAccountId);
             String initAvatar = pool.avatar != null && !pool.avatar.isEmpty()
                     ? pool.avatar : (activeMember != null ? activeMember.avatar : "m");
@@ -159,6 +170,8 @@ public class AccountConfigActivity extends AppCompatActivity {
             avatarInput.setText(account.avatar);
             nameInput.setText(account.name);
             proxyInput.setText(account.proxy);
+            customUrlInput.setText(account.customUrl);
+            timezoneInput.setText(account.customTimezone);
             tagsInput.setText(TextUtils.join(", ", account.tags));
         }
         if (savedInstanceState != null) {
@@ -361,6 +374,10 @@ public class AccountConfigActivity extends AppCompatActivity {
         }
         String proxy = proxyInput.getText().toString().trim();
         if (!TextUtils.equals(proxy, account.proxy != null ? account.proxy : "")) return true;
+        String customUrl = customUrlInput.getText().toString().trim();
+        if (!TextUtils.equals(customUrl, account.customUrl != null ? account.customUrl : "")) return true;
+        String timezone = timezoneInput.getText().toString().trim();
+        if (!TextUtils.equals(timezone, account.customTimezone != null ? account.customTimezone : "")) return true;
         String tags = TextUtils.join(", ", account.tags);
         return !TextUtils.equals(tagsInput.getText().toString().trim(), tags);
     }
@@ -407,6 +424,18 @@ public class AccountConfigActivity extends AppCompatActivity {
             if (!tag.isEmpty()) tags.add(tag.length() > 8 ? tag.substring(0, 8) : tag);
         }
         String proxy = proxyInput.getText().toString().trim();
+        String customUrl = MuseUrlHelper.normalizeCustomUrl(customUrlInput.getText().toString());
+        if (customUrl == null) {
+            Toast.makeText(this, R.string.config_custom_url_invalid, Toast.LENGTH_SHORT).show();
+            return false;
+        }
+        String customTimezone;
+        try {
+            customTimezone = TimezoneHelper.normalize(timezoneInput.getText().toString());
+        } catch (IllegalArgumentException e) {
+            Toast.makeText(this, R.string.config_timezone_invalid, Toast.LENGTH_SHORT).show();
+            return false;
+        }
         String avatar = AvatarTile.normalize(avatarInput.getText().toString());
         String name = nameInput.getText().toString().trim();
 
@@ -479,6 +508,11 @@ public class AccountConfigActivity extends AppCompatActivity {
         account.avatar = avatar;
         if (!name.isEmpty()) account.name = name.length() > 16 ? name.substring(0, 16) : name;
         account.proxy = proxy;
+        boolean webSettingsChanged = !TextUtils.equals(customUrl, account.customUrl != null ? account.customUrl : "")
+                || !TextUtils.equals(customTimezone,
+                account.customTimezone != null ? account.customTimezone : "");
+        account.customUrl = customUrl;
+        account.customTimezone = customTimezone;
         account.tags = tags;
         if (!store.save()) {
             if (pendingPng != null) {
@@ -489,11 +523,13 @@ public class AccountConfigActivity extends AppCompatActivity {
             refreshTarget();
             return false;
         }
+        webSettingsChangedSinceOpen = webSettingsChangedSinceOpen || webSettingsChanged;
         if (pendingClear) AvatarStore.clear(this, account.id);
         pendingPng = null;
         pendingPreview = null;
         pendingClear = false;
-        setResult(RESULT_OK, new Intent().putExtra("account_id", account.id));
+        setResult(RESULT_OK, new Intent().putExtra("account_id", account.id)
+                .putExtra("web_settings_changed", webSettingsChangedSinceOpen));
         ShortcutsHelper.refresh(this, account, AvatarStore.shortcutIcon(this, account));
         updateTile();
         return true;

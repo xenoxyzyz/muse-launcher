@@ -140,6 +140,8 @@ public class AccountsStore {
             c.hasImage = a.hasImage;
             c.shortcutToken = a.shortcutToken;
             c.proxy = toPersistedProxy(a.proxy);
+            c.customUrl = a.customUrl;
+            c.customTimezone = a.customTimezone;
             c.tags = a.tags != null ? new ArrayList<>(a.tags) : new ArrayList<>();
             copies.add(c);
         }

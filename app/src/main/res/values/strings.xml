@@ -130,6 +130,13 @@
     <string name="toast_shortcut_unsupported">Current launcher does not support pinned shortcuts</string>
     <string name="toast_shortcut_invalid">This account was deleted or the shortcut is no longer valid</string>
     <string name="config_name">Name</string>
+    <string name="config_web_settings_title">Website preferences</string>
+    <string name="config_custom_url_ph">https://example.com/</string>
+    <string name="config_custom_url_hint">Leave blank to open the default muse.ai home page.</string>
+    <string name="config_custom_url_invalid">Enter a complete HTTP or HTTPS URL without embedded credentials.</string>
+    <string name="config_timezone_ph">e.g. Asia/Kolkata</string>
+    <string name="config_timezone_hint">Use an IANA time-zone ID. Leave blank to follow the device time zone.</string>
+    <string name="config_timezone_invalid">Enter a valid IANA time-zone ID, such as Asia/Kolkata or Europe/London.</string>
     <string name="config_proxy">Proxy</string>
     <string name="config_proxy_ph">e.g. 127.0.0.1:7890 or socks5://127.0.0.1:1080</string>
     <string name="config_proxy_hint">Leave blank to use system network. Supports http / https / socks5.</string>

@@ -16,6 +16,10 @@ public class Account {
     public String shortcutToken;
     /** 代理地址，空 = 跟随系统网络 */
     public String proxy = "";
+    /** 每账号首页 URL；空 = 默认 Muse 首页 */
+    public String customUrl = "";
+    /** 每账号时区；空 = 跟随设备时区，使用 IANA Zone ID */
+    public String customTimezone = "";
     /** 标签（侧栏可按标签搜索） */
     public List<String> tags = new ArrayList<>();
     /** 登录态：运行时从 CookieManager 探测，不持久化 */

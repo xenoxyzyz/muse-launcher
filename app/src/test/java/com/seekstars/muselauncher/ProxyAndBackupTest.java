@@ -109,6 +109,8 @@ public class ProxyAndBackupTest {
         Account a = new Account(1, "一号");
         a.avatar = "一";
         a.proxy = "http://user:pass@127.0.0.1:7891";
+        a.customUrl = "https://example.org/one";
+        a.customTimezone = "Asia/Kolkata";
         a.tags.add("主力");
         Account b = new Account(2, "二号");
         b.avatar = "二";
@@ -128,6 +130,8 @@ public class ProxyAndBackupTest {
         assertEquals("一号", back.get(0).name);
         assertEquals("http://127.0.0.1:7891", back.get(0).proxy);
         assertEquals("一", back.get(0).avatar);
+        assertEquals("https://example.org/one", back.get(0).customUrl);
+        assertEquals("Asia/Kolkata", back.get(0).customTimezone);
         assertEquals("主力", back.get(0).tags.get(0));
         assertEquals("二号", back.get(1).name);
         assertEquals("http://127.0.0.1:7892", back.get(1).proxy);

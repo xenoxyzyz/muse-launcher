@@ -65,6 +65,8 @@ public class AccountsStoreTest {
         s1.rename(a.id, "主力号");
         Account b = s1.addDefault();
         b.proxy = "socks5://127.0.0.1:1080";
+        b.customUrl = "https://example.org/work";
+        b.customTimezone = "Asia/Kolkata";
         b.avatar = "M";
         b.tags.add("测试");
         s1.setCurrent(a.id);
@@ -75,6 +77,8 @@ public class AccountsStoreTest {
         assertEquals(a.id, s2.getCurrentId());
         assertEquals("主力号", s2.findById(a.id).name);
         assertEquals("socks5://127.0.0.1:1080", s2.findById(b.id).proxy);
+        assertEquals("https://example.org/work", s2.findById(b.id).customUrl);
+        assertEquals("Asia/Kolkata", s2.findById(b.id).customTimezone);
         assertEquals("测试", s2.findById(b.id).tags.get(0));
         assertNull(s2.takeLoadNotice());
     }
